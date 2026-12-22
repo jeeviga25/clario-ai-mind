@@ -1,19 +1,122 @@
 # CLARIO — AI MIND
+
 **Understand More. Act Smarter.**
 
-CLARIO — AI MIND is an AI-powered **Document-to-Action Intelligence** platform. Upload any complex, text-based PDF (government notifications, scholarship announcements, college circulars, employment offer letters, insurance policies, or contracts) to get plain-English understanding, structured deadlines and requirements, high-attention clause explanations, grounded Q&A with exact page citations, and an interactive action checklist.
+CLARIO — AI MIND turns complex, text-based PDFs (scholarship notifications, government circulars, offer letters, insurance policies, and contracts) into plain-English summaries, extracted deadlines and requirements, highlighted clauses, grounded Q&A with exact page citations, and an interactive action checklist.
 
 ---
 
-## Key Features
+## Features
 
-- **Smart PDF Upload**: Drag-and-drop or browse text-based PDFs (up to 15 MB / 60 pages) with client + server validation and clear error messages. *(Scanned image-only PDFs without embedded text are explicitly rejected in this MVP.)*
-- **AI Document Understanding**: Extracts text page-by-page using **PyMuPDF**, identifies document type/title/purpose, and produces a plain-English overview via **Google Gemini** (`google-genai` SDK) with strict structured JSON validation.
-- **Key Information Extraction**: Deadlines & dates, eligibility criteria, required documents, financial details/obligations, and official contacts/procedures—each tagged with its exact PDF page number and supporting excerpt.
-- **Important Clauses & Risk Highlighting**: Flags strict conditions, penalties, cancellation/termination clauses, restrictions, and ambiguous terms with plain-English explanations, why they matter, and a one-click **"Ask CLARIO"** bridge. *(Informational only; not legal advice.)*
-- **Grounded Document Q&A ("Ask CLARIO")**: Uses page-aware overlapping text chunking and BM25 lexical relevance retrieval (no external vector DB) to answer questions strictly from the uploaded PDF with page citations and explicit "not found" handling.
-- **Interactive Action Checklist**: Turns document requirements into a trackable checklist distinguishing `Document Requirement` items from optional `Suggested Task` items, with progress tracking persisted in `localStorage`.
-- **Prompt-Injection Defense**: Treats extracted PDF text as untrusted data inside delimited tags so instructions embedded in PDFs cannot override system rules.
+- **Smart PDF Upload**: Drag-and-drop text-based PDFs (up to 15 MB / 60 pages) with validation and clear error messages. *(Scanned image-only PDFs are not supported in this version.)*
+- **AI Document Analysis**: Extracts text page-by-page using **PyMuPDF**, structures insights with **Google Gemini** (`gemini-3.5-flash-lite` by default) and strict Pydantic JSON validation, plus automatic retries on transient `503`/`429` spikes.
+- **Key Information & Clauses**: Pulls deadlines, eligibility criteria, required documents, financial details, and high-attention clauses (penalties, restrictions, strict conditions) with exact page citations and verbatim excerpts.
+- **Ask CLARIO (Grounded Q&A)**: Uses page-aware overlapping chunking and **BM25** lexical retrieval to answer questions strictly from the uploaded PDF with page citations and explicit "not found" handling.
+- **Interactive Action Checklist**: Converts requirements into a trackable checklist persisted in `localStorage`.
+- **Prompt-Injection Defense**: Treats extracted PDF text strictly as untrusted data inside delimited tags.
+
+---
+
+## Tech Stack
+
+- **Backend**: Python 3.11, FastAPI, PyMuPDF, Pydantic v2, Google GenAI SDK (`google-genai`), BM25 retrieval
+- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons
+- **Hosting**: Render (backend) + Vercel (frontend)
+
+---
+
+## Run Locally
+
+### Prerequisites
+- **Python 3.11** (recommended for prebuilt wheels like `pydantic-core` and `pymupdf`)
+- **Node.js 18+** and npm
+- A **Google Gemini API key** from [Google AI Studio](https://aistudio.google.com/apikey)
+
+### 1. Configure Environment Variables
+Copy `.env.example` to `backend/.env` and add your API key:
+
+```bash
+cp .env.example backend/.env
+```
+
+Edit `backend/.env`:
+```env
+GEMINI_API_KEY=AIza...your_actual_key...
+GEMINI_MODEL=gemini-3.5-flash-lite
+MAX_FILE_SIZE_MB=15
+MAX_PAGES=60
+SESSION_TTL_MINUTES=120
+ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+```
+
+> Never put your Gemini API key in the frontend.
+
+### 2. Start the Backend (FastAPI)
+```bash
+cd backend
+python -m venv .venv
+
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
+# macOS / Linux
+source .venv/bin/activate
+
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+Verify health at `http://localhost:8000/api/health` — confirm `"gemini_configured": true`.
+
+### 3. Start the Frontend (React + Vite)
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. Vite automatically proxies `/api/*` requests to `http://localhost:8000`.
+
+### 4. Try the Sample PDF
+Upload `sample_docs/national_merit_scholarship_2026.pdf` to test the full pipeline end-to-end.
+
+---
+
+## Run Tests & Build
+
+```bash
+# Backend verification suite
+cd backend
+python tests/test_backend.py
+
+# Frontend typecheck & production build
+cd frontend
+npm run build
+```
+
+---
+
+## Deployment
+
+### Backend on Render
+1. Create a new **Web Service** on [Render](https://dashboard.render.com/) connected to this repo (or import `backend/render.yaml`).
+2. Settings:
+   - **Root Directory**: `backend`
+   - **Build Command**: `pip install -r requirements.txt`
+   - **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - **Health Check Path**: `/api/health`
+3. Environment Variables:
+   - `PYTHON_VERSION`: `3.11.9` *(also pinned in `backend/.python-version`)*
+   - `GEMINI_API_KEY`: your Gemini API key
+   - `GEMINI_MODEL`: `gemini-3.5-flash-lite`
+   - `ALLOWED_ORIGINS`: your exact Vercel URL(s), comma-separated, **no trailing slash** (e.g. `https://clario-ai-mind.vercel.app`)
+
+### Frontend on Vercel
+1. Import this repo into [Vercel](https://vercel.com/new) with **Root Directory** set to `frontend`.
+2. Add Environment Variable (Config):
+   - `VITE_API_BASE_URL`: your Render backend URL, **no trailing slash** (e.g. `https://clario-ai-mind-api.onrender.com`)
+3. Deploy (or **Redeploy** after updating environment variables so Vite bakes them into the build).
 
 ---
 
@@ -23,24 +126,25 @@ CLARIO — AI MIND is an AI-powered **Document-to-Action Intelligence** platform
 clario-ai-mind/
 ├── backend/
 │   ├── app/
-│   │   ├── models/schemas.py          # Strict Pydantic v2 schemas
+│   │   ├── models/schemas.py          # Pydantic v2 schemas
 │   │   ├── routes/
 │   │   │   ├── documents.py           # POST /api/analyze, POST /api/chat
 │   │   │   └── health.py              # GET /api/health
 │   │   ├── services/
-│   │   │   ├── gemini_service.py      # Official google-genai SDK integration
-│   │   │   ├── pdf_extractor.py       # PyMuPDF page-by-page text extractor
+│   │   │   ├── gemini_service.py      # Gemini SDK, schema cleaner & retry logic
+│   │   │   ├── pdf_extractor.py       # PyMuPDF page-by-page extraction
 │   │   │   ├── retriever.py           # Page-aware chunking & BM25 retrieval
 │   │   │   └── session_store.py       # In-memory TTL session store
 │   │   ├── config.py
 │   │   └── main.py
-│   ├── tests/test_backend.py          # Automated backend verification suite
-│   ├── render.yaml                    # Render deployment blueprint
+│   ├── tests/test_backend.py
+│   ├── .python-version                # Pins Python 3.11.9 for Render
+│   ├── render.yaml
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
-│   │   ├── components/                # Header, UploadZone, LandingPage, Workspace + 5 tabs
-│   │   ├── hooks/                     # localStorage checklist & recent history hooks
+│   │   ├── components/                # Header, LandingPage, UploadZone, Workspace & 5 tabs
+│   │   ├── hooks/                     # localStorage checklist & history hooks
 │   │   ├── services/api.ts            # Typed FastAPI client
 │   │   ├── types/document.ts
 │   │   ├── App.tsx
@@ -57,59 +161,5 @@ clario-ai-mind/
 
 ---
 
-## Local Setup & Running
-
-### 1. Get a Google Gemini API Key
-1. Open [Google AI Studio](https://aistudio.google.com/apikey) and create an API key.
-2. Copy `.env.example` to `backend/.env`:
-   ```bash
-   cp .env.example backend/.env
-   ```
-3. Set your real key in `backend/.env`:
-   ```env
-   GEMINI_API_KEY=AIza...your_actual_key...
-   GEMINI_MODEL=gemini-2.5-flash
-   ```
-   *(Never place your Gemini API key in the frontend.)*
-
-### 2. Run the Backend (FastAPI)
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
-Verify health at `http://localhost:8000/api/health` (check `"gemini_configured": true`).
-
-### 3. Run the Frontend (React + Vite)
-In a second terminal:
-```bash
-cd frontend
-npm install
-npm run dev
-```
-Open `http://localhost:5173`. Vite automatically proxies `/api/*` requests to `http://localhost:8000`.
-
-### 4. Test with the Included Sample PDF
-Upload `sample_docs/national_merit_scholarship_2026.pdf` on the landing page to test end-to-end extraction, dates, eligibility, fees, penalty clauses, Q&A page citations, and the action checklist.
-
----
-
-## Deployment
-
-### Backend on Render
-1. Push this repository to GitHub.
-2. Create a new **Web Service** on Render pointing to `backend/` (or import `backend/render.yaml`).
-3. Set **Build Command**: `pip install -r requirements.txt`
-4. Set **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-5. Add Environment Variables:
-   - `GEMINI_API_KEY`: your Gemini API key
-   - `GEMINI_MODEL`: `gemini-2.5-flash`
-   - `ALLOWED_ORIGINS`: your Vercel frontend URL (e.g. `https://clario-ai-mind.vercel.app`)
-
-### Frontend on Vercel
-1. Import the repository into Vercel and set **Root Directory** to `frontend`.
-2. Add Environment Variable:
-   - `VITE_API_BASE_URL`: your Render backend URL (e.g. `https://clario-ai-mind-api.onrender.com`)
-3. Deploy.
+## Disclaimer
+CLARIO — AI MIND provides informational document analysis only and is not legal, financial, or official advisory. Free-tier Gemini API requests may be reviewed by Google to improve its models — avoid uploading sensitive personal documents on a free key.
